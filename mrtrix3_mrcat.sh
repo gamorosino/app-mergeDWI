@@ -23,7 +23,13 @@ echo "Converting input files to mrtrix format..."
 inputs=[];
 for d in ${!dwis[@]}; do
 
-	mrconvert -fslgrad ${bvecs[$d]} ${bvals[$d]} ${dwis[$d]} raw${d}.mif --export_grad_mrtrix raw${d}.b -quiet -force
+	# Derive the JSON sidecar path from the DWI path and import it so that
+	# BIDS metadata (e.g. PhaseEncodingDirection) is preserved through the merge.
+	json="${dwis[$d]%.nii.gz}.json"
+	json_opt=""
+	[ -f "$json" ] && json_opt="-json_import $json"
+
+	mrconvert -fslgrad ${bvecs[$d]} ${bvals[$d]} $json_opt ${dwis[$d]} raw${d}.mif --export_grad_mrtrix raw${d}.b -quiet -force
 
 done
 
