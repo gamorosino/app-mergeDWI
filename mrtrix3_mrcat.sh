@@ -54,4 +54,18 @@ mrconvert dwi_out.mif output/dwi.nii.gz -export_grad_fsl output/dwi.bvecs output
 # Remove temp files.
 rm raw*.b raw*.mif dwi_out.b dwi_out.mif
 
+# Write product.json so brainlife archives key metadata from the first input
+# (e.g. PhaseEncodingDirection) onto the output dataset object.
+python3 -c "
+import json
+cfg = json.load(open('config.json'))
+meta = cfg['_inputs'][0].get('meta', {})
+keep = ['PhaseEncodingDirection', 'TotalReadoutTime', 'EffectiveEchoSpacing',
+        'subject', 'session', 'run', 'MagneticFieldStrength', 'Manufacturer',
+        'ManufacturersModelName', 'EchoTime', 'RepetitionTime']
+product = {'meta': {k: meta[k] for k in keep if k in meta}}
+json.dump(product, open('product.json', 'w'), indent=2)
+print('product.json written:', product)
+"
+
 
