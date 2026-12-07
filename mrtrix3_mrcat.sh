@@ -11,7 +11,43 @@
 set -x 
 set -e
 
-# Parse input file names from config.json. 
+# Validate that all inputs share the same critical acquisition metadata before merging.
+python3 -c "
+import json, sys
+
+cfg = json.load(open('config.json'))
+inputs = cfg.get('_inputs', [])
+
+CHECK_FIELDS = ['PhaseEncodingDirection', 'TotalReadoutTime', 'EffectiveEchoSpacing']
+warnings = []
+
+for field in CHECK_FIELDS:
+    values = [(i, inp.get('meta', {}).get(field)) for i, inp in enumerate(inputs)]
+    present = [(i, v) for i, v in values if v is not None]
+
+    if not present:
+        warnings.append(f'WARNING: {field} is missing in all inputs -- output metadata will lack this field.')
+        continue
+
+    if len(present) < len(inputs):
+        missing = [i for i, v in values if v is None]
+        warnings.append(f'WARNING: {field} is missing in input(s) {missing} -- consistency cannot be fully verified.')
+
+    unique_vals = list({v for _, v in present})
+    if len(unique_vals) > 1:
+        detail = ', '.join(f'input[{i}]={v}' for i, v in present)
+        warnings.append(f'WARNING: {field} differs across inputs ({detail}) -- merging acquisitions with mismatched {field} may produce invalid data.')
+
+if warnings:
+    print('--- Metadata consistency check ---')
+    for w in warnings:
+        print(w)
+    print('----------------------------------')
+else:
+    print('Metadata consistency check passed.')
+"
+
+# Parse input file names from config.json.
 dwis=($(jq -r .dwis[] config.json))
 bvals=($(jq -r .bvals[] config.json))
 bvecs=($(jq -r .bvecs[] config.json))
